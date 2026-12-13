@@ -1,0 +1,6 @@
+# Необязательная модель иллюстраций на Mac с Apple Silicon. Из корня проекта:
+# python3.12 -m venv .cache/image-venv
+# .cache/image-venv/bin/python -m pip install -r requirements-image.txt
+# При первой генерации скачиваются веса модели (~4,6 ГБ).
+mflux==0.16.0
+Pillow==12.2.0

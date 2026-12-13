@@ -3,6 +3,7 @@ import json
 
 import streamlit as st
 
+from food_image import cited_recipe, generate_food_image
 from rag import answer
 from run import evaluate, labels, save
 from search import BM25, DATA, OUTPUT, Search, corpus, queries
@@ -104,6 +105,7 @@ else:
         previous = state.result["question"] if follow and "result" in state else ""
         with st.spinner("Ищу источники и формулирую ответ…"):
             state.result = answer(index(), question.strip() or tasks[9]["question"], web, previous)
+        state.pop("dish_image", None)
         st.rerun()
     if "result" not in state:
         st.caption("Нажмите «Найти ответ» с пустым полем для примера про клубничное какао.")
@@ -118,6 +120,17 @@ else:
                 if result["tool"] == "web_search":
                     st.link_button("Открыть источник", source)
                 st.text(passage)
+        cited = cited_recipe(result)
+        if cited is not None and "dish_image" not in state and st.button("Показать, как может выглядеть блюдо"):
+            recipe_id, passage = cited
+            try:
+                with st.spinner("Генерирую иллюстрацию блюда…"):
+                    state.dish_image = generate_food_image(recipes[recipe_id], passage, result["answer"])
+                st.rerun()
+            except RuntimeError as error:
+                st.warning(str(error))
+        if "dish_image" in state:
+            st.image(state.dish_image, caption="Иллюстрация, сгенерированная моделью", width=420)
     if result["runs"]:
         method = st.radio("Первые десять рецептов", ["BM25", "Dense", "RRF", "Final"],
                           horizontal=True, index=3)

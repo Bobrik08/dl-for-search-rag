@@ -1,5 +1,6 @@
 """Модели из HW5. Веса открываем только при первом обращении."""
 from functools import cache
+from importlib import import_module
 from pathlib import Path
 
 import mlx.core as mx
@@ -9,6 +10,9 @@ from huggingface_hub import snapshot_download
 from mlx_lm import generate, load
 from mlx_lm.models.qwen3 import ModelArgs, Qwen3Model
 from transformers import AutoConfig, AutoTokenizer
+
+# Streamlit may run the next request in another thread. This mlx-lm version uses a global stream.
+import_module("mlx_lm.generate").generation_stream = mx.new_thread_local_stream(mx.default_device())
 
 REVISIONS = {
     "Embedding-0.6B": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
