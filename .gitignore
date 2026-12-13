@@ -1,0 +1,10 @@
+.venv/
+.cache/
+__pycache__/
+.DS_Store
+*.pyc
+.env
+.streamlit/secrets.toml
+data/povarenok.csv
+data/personal*.json
+tmp/

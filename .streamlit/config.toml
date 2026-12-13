@@ -1,0 +1,15 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "127.0.0.1"
+port = 8515
+fileWatcherType = "none"
+
+[theme]
+base = "light"
+primaryColor = "#146555"
+backgroundColor = "#FCFBF6"
+secondaryBackgroundColor = "#EEEFE7"
+textColor = "#172F2B"
+font = "sans serif"
