@@ -9,6 +9,7 @@ for var in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS",
 import numpy as np
 from dataset import CACHE, DATA, OUT, SEED, corpus, load, save
 from engine import Search
+from context import study
 from ranking import BM25, metrics, paired
 from review import make_form
 
@@ -89,11 +90,14 @@ def evaluate(docs, qs, official, runs, ivf):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["baseline", "reproduce", "evaluate", "judge", "search"])
+    parser.add_argument("action", choices=["baseline", "reproduce", "evaluate", "judge", "search", "context"])
     parser.add_argument("query", nargs="*")
     parser.add_argument("--probe", type=int, choices=range(1, 65), metavar="1..64")
     args = parser.parse_args()
     docs, qs, official = corpus()
+    if args.action == "context":
+        study(docs, qs, official, load(OUT / "runs.json"), Search(docs))
+        return
     if args.action == "judge":
         path = make_form(docs, qs, load(OUT / "pool.json"))
         print(path)
@@ -147,6 +151,7 @@ def main():
     save(OUT / "runs.json", runs)
     save(OUT / "ivf.json", ivf)
     evaluate(docs, qs, official, runs, ivf)
+    study(docs, qs, official, runs, engine)
 
 
 if __name__ == "__main__":

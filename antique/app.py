@@ -5,6 +5,7 @@ from dataset import DATA, OUT, corpus, load, save
 from engine import Search
 from project import evaluate, validate
 from review import make_form
+from rag_ui import rag_page
 
 st.set_page_config(page_title="ANTIQUE · Поиск ответов", page_icon="🔎", layout="wide")
 st.markdown("""
@@ -37,6 +38,11 @@ def preview(text):
     if len(text) > 470:
         with st.expander("Весь ответ"):
             st.text(text)
+
+
+def send_to_rag():
+    st.session_state["section"] = "RAG"
+    st.session_state["question_next"] = st.session_state.current
 
 
 def search_page():
@@ -73,6 +79,7 @@ def search_page():
                 "Final": "Переранжирование 30 кандидатов RRF",
                 "IVF": "Приближённый поиск по векторам"}[method])
     st.subheader(text)
+    st.button("Передать вопрос и выдачу Final в RAG", on_click=send_to_rag)
     for rank, doc in enumerate(rows[method], 1):
         with st.container(border=True):
             places = [f"{m} · {r.index(doc)+1}" for m, r in rows.items() if m != method and doc in r]
@@ -150,6 +157,6 @@ def judge():
 
 
 st.markdown('<div class="brand">ANTIQUE &nbsp; / &nbsp; ПОИСК И РАНЖИРОВАНИЕ</div>', unsafe_allow_html=True)
-page = st.radio("Раздел", ["Поиск", "Сравнение", "Разметка"], horizontal=True, label_visibility="collapsed")
+page = st.radio("Раздел", ["Поиск", "RAG", "Сравнение", "Разметка"], horizontal=True, key="section", label_visibility="collapsed")
 docs, queries, official = data()
-{"Поиск": search_page, "Сравнение": compare, "Разметка": judge}[page]()
+{"RAG": lambda: rag_page(queries, index, lookup), "Поиск": search_page, "Сравнение": compare, "Разметка": judge}[page]()
