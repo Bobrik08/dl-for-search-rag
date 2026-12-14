@@ -114,21 +114,26 @@ def compose_reply(question, sources):
     return f"{opening} {suggestion}".strip()
 
 
-def answer(engine, question, allow_web=False, previous=""):
+def answer(engine, question, allow_web=False, previous="", history=None):
     from models import complete
 
-    if previous:
-        question = complete([
-            {"role": "system", "content": "Сделай уточнение самостоятельным вопросом. Сохрани блюдо и условия. Выведи только вопрос."},
-            {"role": "user", "content": f"Было: {previous}\nУточнение: {question}"},
+    history = list(history or [])[-12:]
+    if previous and not history:
+        history = [{"role": "user", "content": previous}]
+    if history:
+        rewritten = complete([
+            {"role": "system", "content": "Сделай уточнение самостоятельным вопросом с учётом истории. Сохрани блюдо и условия. Если тема сменилась, верни новый вопрос без изменений. Выведи только вопрос."},
+            {"role": "user", "content": "История: " + json.dumps(history, ensure_ascii=False) + f"\nУточнение: {question}"},
         ], limit=90)
+        question = rewritten.strip() or question
     tool, query = choose_tool(question) if allow_web else ("search_recipes", question)
     runs = {}
     if tool == "web_search":
         sources = web_search(query)
     else:
-        runs, best = engine.search(query)
-        sources = [(f"№ {i} · {engine.recipes[i]['name']}", engine.chunks[best[i]])
+        from search import document
+        runs, _ = engine.search(query)
+        sources = [(f"№ {i} · {engine.recipes[i]['name']}", document(engine.recipes[i]))
                    for i in runs["Final"][:2]]
 
     reply = "Не удалось получить источники. Попробуйте уточнить запрос."

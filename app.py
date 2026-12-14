@@ -15,20 +15,33 @@ st.set_page_config(page_title="По рецепту — DL for Search", page_icon
 st.caption("DL FOR SEARCH   /   10 000 РЕЦЕПТОВ")
 recipes = st.cache_resource(corpus)()
 state = st.session_state
-
+if "history" not in state:
+    state.history = []
+if st.button("Очистить диалог"):
+    state.history = []
+    state.pop("result", None)
+    state.pop("dish_image", None)
+    st.rerun()
 st.title("По рецепту")
+for message in state.history[:-2]:
+    with st.chat_message(message["role"]):
+        st.text(message["content"])
+
 st.write("Спросите про ингредиенты, температуру или отдельный шаг.")
 with st.form("search"):
     question = st.text_input("Ваш вопрос", max_chars=500).strip()
     web = st.checkbox("Разрешить агенту отправлять запросы в интернет")
-    follow = st.checkbox("Уточнить предыдущий вопрос", disabled="result" not in state)
+    follow = st.checkbox("Учитывать историю диалога", value=True)
     submit = st.form_submit_button("Найти ответ", type="primary")
 if submit and not question:
     st.warning("Введите вопрос.")
 elif submit:
-    previous = state.result["question"] if follow and "result" in state else ""
     with st.spinner("Ищу источники и формулирую ответ…"):
-        state.result = answer(index(), question, web, previous)
+        state.result = answer(index(), question, web, history=state.history if follow else [])
+        state.history = (state.history + [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": state.result["answer"]}
+        ])[-12:]
     state.pop("dish_image", None)
     st.rerun()
 if "result" not in state:
@@ -36,6 +49,7 @@ if "result" not in state:
 result = state.result
 st.caption(f"{result['tool']}   ·   {result['query']}")
 with st.container(border=True):
+    st.text(state.history[-2]["content"])
     st.subheader("Ответ")
     st.text(result["answer"])
     for j, (source, passage) in enumerate(result["sources"], 1):
@@ -57,7 +71,7 @@ with st.container(border=True):
 if result["runs"]:
     method = st.radio("Первые десять рецептов", ["BM25", "Dense", "RRF", "Final"],
                       horizontal=True, index=3)
-    st.caption("Ответ выше всегда строится по первым двум фрагментам Final.")
+    st.caption("Ответ выше всегда строится по первым двум рецептам Final.")
     for pos, i in enumerate(result["runs"][method], 1):
         recipe = recipes[i]
         with st.expander(f"{pos}  ·  {recipe['name']}  ·  № {i}"):

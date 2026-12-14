@@ -13,6 +13,8 @@ from urllib.request import urlretrieve
 import numpy as np
 import snowballstemmer
 
+from vector_db import VectorDB
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 CACHE = ROOT / ".cache"
@@ -131,34 +133,55 @@ class Search:
         self.bm25 = lexical
         chunks, owners = [], []
         for i, recipe in enumerate(recipes):
-            parts = split_text(recipe["text"])
+            parts = split_text(recipe["text"]) or [recipe["ingredients"]]
             chunks.extend(recipe["name"] + ". " + p for p in parts)
             owners.extend([i] * len(parts))
         self.chunks = chunks
         self.owners = np.array(owners)
         key = hashlib.sha256("\n".join(chunks).encode()).hexdigest()[:10]
         path = CACHE / f"embeddings_{key}.npy"
-        if rebuild or not path.exists():
+        db_path = CACHE / f"lsh_v2_{key}.npz"
+        if db_path.exists() and not rebuild:
+            self.db = VectorDB.load(db_path)
+        else:
             CACHE.mkdir(exist_ok=True)
-            np.save(path, encode(chunks))
-        self.vectors = np.load(path)
+            # Migrate an existing Mac installation without running Qwen again.
+            embeddings = np.load(path) if path.exists() and not rebuild else encode(chunks)
+            self.db = VectorDB(1024)
+            self.db.add(embeddings)
+            self.db.save(db_path)
+        self.vectors = self.db.vectors
         if self.vectors.shape != (len(chunks), 1024) or not np.isfinite(self.vectors).all():
             raise ValueError("Повреждён индекс. Выполните python run.py reproduce")
+
+        self.recipe_chunks = defaultdict(list)
+        for j, owner in enumerate(self.owners):
+            self.recipe_chunks[int(owner)].append(j)
 
     def search(self, question, rewrite=None):
         from models import encode, rerank
 
         lexical = self.bm25.search(question)
         vectors = encode([question, rewrite] if rewrite else [question], query=True)
-        scores = self.vectors @ vectors[0]
-        neural, best = dense(scores, self.owners)
+        ids = self.db.candidates(vectors[0])
+        if len(np.unique(self.owners[ids])) < min(50, len(self.recipes)):
+            ids = np.arange(len(self.chunks))
+        scores = self.vectors[ids] @ vectors[0]
+        neural, local_best = dense(scores, self.owners[ids])
+        best = {i: int(ids[j]) for i, j in local_best.items()}
         hybrid = rrf(lexical, neural)
         candidates = hybrid[:15]
+        # RRF may select a lexical hit outside the LSH buckets. For each
+        # finalist choose the best passage across the entire recipe.
+        for i in candidates:
+            parts = self.recipe_chunks[i]
+            best[i] = parts[int(np.argmax(self.vectors[parts] @ vectors[0]))]
         logits = rerank(question, [self.chunks[best[i]] for i in candidates])
         final = [candidates[j] for j in np.argsort(-logits, kind="stable")]
         runs = {"BM25": lexical, "Dense": neural, "RRF": hybrid, "Final": final}
         if rewrite:
-            extended = np.maximum(scores, self.vectors @ vectors[1])
-            runs["Multi-query"] = dense(extended, self.owners)[0]
+            union = np.union1d(ids, self.db.candidates(vectors[1]))
+            extended = (self.vectors[union] @ vectors.T).max(axis=1)
+            runs["Multi-query"] = dense(extended, self.owners[union])[0]
             runs["RRF-10"] = rrf(lexical, neural, c=10)
         return {name: ids[:10] for name, ids in runs.items()}, best
