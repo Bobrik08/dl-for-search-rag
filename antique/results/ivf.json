@@ -1,0 +1,50 @@
+{
+  "rows": [
+    {
+      "probes": 1,
+      "recall": 0.795,
+      "scanned": 105.25,
+      "work": 169.25
+    },
+    {
+      "probes": 2,
+      "recall": 0.9099999999999998,
+      "scanned": 215.6,
+      "work": 279.6
+    },
+    {
+      "probes": 4,
+      "recall": 0.9399999999999998,
+      "scanned": 447.0,
+      "work": 511.0
+    },
+    {
+      "probes": 8,
+      "recall": 0.985,
+      "scanned": 897.4,
+      "work": 961.4
+    },
+    {
+      "probes": 16,
+      "recall": 0.9949999999999999,
+      "scanned": 1708.3,
+      "work": 1772.3
+    },
+    {
+      "probes": 32,
+      "recall": 1.0,
+      "scanned": 3272.35,
+      "work": 3336.35
+    },
+    {
+      "probes": 64,
+      "recall": 1.0,
+      "scanned": 6486.0,
+      "work": 6550.0
+    }
+  ],
+  "vector_bytes": 9962496,
+  "extra_bytes": 124248,
+  "count": 6486,
+  "dim": 384
+}
