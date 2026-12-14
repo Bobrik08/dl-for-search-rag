@@ -1,12 +1,20 @@
 """Use the same cached retrieval results as the search screen."""
 import streamlit as st
-from context import evidence, merge, select, TOP
+from context import evidence, merge, select, TOP, recursive_split
 from dataset import OUT, load
 from generate_answer import answer, paraphrase
 
 
 def display_metrics(queries):
     results = load(OUT / "context.json")
+    if (OUT / "lsh.json").exists():
+        stats = load(OUT / "lsh.json")
+        with st.expander("Качество LSH относительно точного векторного поиска"):
+            import numpy as np
+            st.table([{"Радиус":r,
+                       "Recall@10":float(np.mean([x["recall"] for x in stats["rows"] if x["radius"]==r])),
+                       "Проверено векторов":float(np.mean([x["scanned"] for x in stats["rows"] if x["radius"]==r]))}
+                      for r in (0,1)])
     st.subheader("Проверка контекста")
     st.caption("20 запросов · 38 опорных фактов, выделенных ИИ · 5 источников на вопрос")
     st.table([{"Режим":label,
@@ -49,7 +57,7 @@ def generate_safely(func, *args):
 
 def rag_page(queries, index, lookup):
     st.title("Ответ с источниками")
-    st.caption("Final → фрагменты → Qwen3 4B Instruct · локально на Apple Silicon")
+    st.caption("Final / LSH → рекурсивные фрагменты → Qwen3 4B Instruct · локально на Apple Silicon")
     state = st.session_state
     if "question_next" in state:
         state.pop("rag_run", None)
@@ -62,6 +70,7 @@ def rag_page(queries, index, lookup):
         use_rewrite = st.checkbox("Объединить выдачи двух формулировок через RAG-Fusion", value=True)
         custom = st.text_input("Вторая формулировка (необязательно)", max_chars=500,
                                key="custom_rewrite", placeholder="Для тестовых вопросов есть готовый вариант, для остальных поможет Qwen").strip()
+        retrieval = st.selectbox("Поиск по корпусу", ["Final", "LSH + векторная база"])
         go = st.form_submit_button("Собрать контекст", type="primary")
     if go and not text:
         st.warning("Введите вопрос.")
@@ -77,14 +86,21 @@ def rag_page(queries, index, lookup):
                     rewritten = generate_safely(paraphrase, text)
         if rewritten is not None:
             with st.spinner("Выбираю источники и фрагменты…"):
-                rows, vec = lookup(text)
-                second = lookup(rewritten)[0]["Final"] if rewritten else []
-                ids = merge(rows["Final"], second)[:TOP]
                 engine = index()
-                parts = select(engine.docs, ids, vec, engine.bi)
+                if retrieval == "Final":
+                    rows, vec = lookup(text)
+                    first = rows["Final"]
+                    second = lookup(rewritten)[0]["Final"] if rewritten else []
+                else:
+                    vec = engine.bi([text])[0]
+                    first, scanned = engine.lsh.search(vec, 10)
+                    second = engine.lsh.search(engine.bi([rewritten])[0], 10)[0] if rewritten else []
+                    st.caption(f"LSH проверил {scanned} из {len(engine.ids)} векторов.")
+                ids = merge(first, second)[:TOP]
+                parts = select(engine.docs, ids, vec, engine.bi, splitter=recursive_split)
                 state["current"] = text
                 state["rag_run"] = dict(question=text, rewrite=rewritten, parts=parts,
-                                        original=rows["Final"], second=second)
+                                        original=first, second=second, method=retrieval)
     run = state.get("rag_run")
     if run and run["question"] == text:
         st.subheader(run["question"])
@@ -108,8 +124,8 @@ def rag_page(queries, index, lookup):
             ranks = [str(row.index(d)+1) if d in row else "—" for row in (run["original"], run["second"])]
             with st.expander(f"[{i}]  {d}  ·  косинус {p['cosine']:.3f}", expanded=i==1):
                 st.text(p["text"])
-                st.caption("Позиция в Final · " + " / ".join(ranks if run["rewrite"] else ranks[:1]))
-                if st.checkbox("Показать полный документ", key="full_"+d):
+                st.caption("Позиция в " + run.get("method","Final") + " · " + " / ".join(ranks if run["rewrite"] else ranks[:1]))
+                if d in index().docs and st.checkbox("Показать полный документ", key="full_"+d):
                     st.text(index().docs[d])
     st.divider()
     display_metrics(queries)

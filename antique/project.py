@@ -31,6 +31,9 @@ def assessments(pool, official):
     if human.exists():
         scores = load(human)
         mode = "team"
+    elif (DATA / "ai_judgments.json").exists():
+        scores = load(DATA / "ai_judgments.json")
+        mode = "ai"
     else:
         extras = load(DATA / "supplement.json")
         scores = {}
@@ -68,6 +71,25 @@ def scale(engine, vectors):
                 count=len(x), dim=x.shape[1])
 
 
+
+def lsh_study(engine, qs):
+    rows = []
+    for key,text in qs.items():
+        q = engine.bi([text])[0]
+        exact = set(np.array(engine.ids)[np.argsort(-(engine.x @ q),kind="stable")[:10]])
+        for radius in (0,1):
+            ids, scanned = engine.lsh.search(q,10,radius)
+            rows.append(dict(query=key,radius=radius,ids=ids,scanned=scanned,
+                             recall=len(exact.intersection(ids))/10))
+    result = dict(seed=SEED,tables=12,bits=10,documents=len(engine.ids),rows=rows)
+    save(OUT / "lsh.json",result)
+    for radius in (0,1):
+        subset = [r for r in rows if r["radius"]==radius]
+        print("LSH",radius,"recall",np.mean([r["recall"] for r in subset]),
+              "scanned",np.mean([r["scanned"] for r in subset]),flush=True)
+    return result
+
+
 def evaluate(docs, qs, official, runs, ivf):
     pool = pooled(runs)
     grades, mode = assessments(pool, official)
@@ -90,11 +112,14 @@ def evaluate(docs, qs, official, runs, ivf):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["baseline", "reproduce", "evaluate", "judge", "search", "context"])
+    parser.add_argument("action", choices=["baseline", "reproduce", "evaluate", "judge", "search", "context", "lsh"])
     parser.add_argument("query", nargs="*")
     parser.add_argument("--probe", type=int, choices=range(1, 65), metavar="1..64")
     args = parser.parse_args()
     docs, qs, official = corpus()
+    if args.action == "lsh":
+        lsh_study(Search(docs), qs)
+        return
     if args.action == "context":
         study(docs, qs, official, load(OUT / "runs.json"), Search(docs))
         return
@@ -152,6 +177,7 @@ def main():
     save(OUT / "ivf.json", ivf)
     evaluate(docs, qs, official, runs, ivf)
     study(docs, qs, official, runs, engine)
+    lsh_study(engine, qs)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 {
+  "chunking": "recursive",
   "threshold": 0.6,
   "facts": 38,
   "questions": {
@@ -18,18 +19,18 @@
       "coverage": {
         "32/0": [
           true,
-          false
+          true
         ],
         "32/12": [
           true,
-          true
+          false
         ],
         "64/0": [
           false,
           true
         ],
         "64/12": [
-          false,
+          true,
           true
         ]
       },
@@ -186,10 +187,10 @@
           "2954056_4"
         ],
         "precision": 0.3125,
-        "recall": 1.0,
+        "recall": 0.5,
         "matched": [
           true,
-          true
+          false
         ],
         "unjudged": 0
       }
@@ -777,8 +778,8 @@
           false
         ],
         "32/12": [
-          false,
-          false
+          true,
+          true
         ],
         "64/0": [
           false,
@@ -842,7 +843,7 @@
         ],
         "32/12": [
           false,
-          false
+          true
         ],
         "64/0": [
           false,
@@ -864,8 +865,8 @@
         "precision": 0.31666666666666665,
         "recall": 0.5,
         "matched": [
-          true,
-          false
+          false,
+          true
         ],
         "unjudged": 0
       },
@@ -880,8 +881,8 @@
         "precision": 0.3333333333333333,
         "recall": 0.5,
         "matched": [
-          true,
-          false
+          false,
+          true
         ],
         "unjudged": 0
       }
@@ -1034,7 +1035,7 @@
         ],
         "32/12": [
           false,
-          false
+          true
         ],
         "64/0": [
           false,
@@ -1094,7 +1095,7 @@
       "coverage": {
         "32/0": [
           true,
-          true
+          false
         ],
         "32/12": [
           true,
@@ -1273,9 +1274,9 @@
   },
   "coverage": {
     "32/0": 0.631578947368421,
-    "32/12": 0.6578947368421053,
+    "32/12": 0.7368421052631579,
     "64/0": 0.631578947368421,
-    "64/12": 0.631578947368421
+    "64/12": 0.6578947368421053
   },
   "Final": {
     "precision": 0.2470412733817906,
@@ -1284,7 +1285,7 @@
   },
   "Fusion": {
     "precision": 0.24971130984277537,
-    "recall": 0.6842105263157895,
+    "recall": 0.6578947368421053,
     "unjudged": 3
   }
 }

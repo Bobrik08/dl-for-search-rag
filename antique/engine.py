@@ -80,6 +80,8 @@ class Search:
         if self.x.shape != (len(docs), 384) or not np.isfinite(self.x).all():
             raise ValueError("Rebuild the index")
         self.ivf = IVF(self.x)
+        from vector_store import VectorStore
+        self.lsh = VectorStore(CACHE / "vectors-lsh.sqlite3", self.ids, self.x, list(docs.values()))
         self.ce = Encoder("ce")
 
     def query(self, text):

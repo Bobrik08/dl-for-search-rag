@@ -37,15 +37,52 @@ def split(text, size=SIZE, overlap=OVERLAP):
     return parts
 
 
+def recursive_split(text, size=SIZE, overlap=OVERLAP):
+    """Recursively prefer paragraphs, lines, sentences, then word boundaries."""
+    import re
+    if not 0 <= overlap < size:
+        raise ValueError("Expected 0 <= overlap < size")
+    budget = size - overlap
+    def descend(value, level=0):
+        if len(value.split()) <= budget:
+            return [value.strip()] if value.strip() else []
+        separators = [r"\n\s*\n", r"\n", r"(?<=[.!?])\s+"]
+        if level == len(separators):
+            words = value.split()
+            return [" ".join(words[i:i+budget]) for i in range(0,len(words),budget)]
+        pieces = re.split(separators[level],value)
+        if len(pieces) == 1:
+            return descend(value,level+1)
+        leaves = [part for piece in pieces for part in descend(piece,level+1)]
+        merged = []
+        for part in leaves:
+            if merged and len((merged[-1]+" "+part).split()) <= budget:
+                merged[-1] += " "+part
+            else:
+                merged.append(part)
+        return merged
+    base = descend(text)
+    result = []
+    for part in base:
+        words = part.split()
+        if result and overlap:
+            tail = result[-1].split()[-overlap:]
+            room = size-len(words)
+            if room > 0:
+                words = tail[-min(room,overlap):]+words
+        result.append(" ".join(words))
+    return result
+
+
 def merge(original, rewritten=None):
     if not rewritten:
         return original[:10]
     return fuse(original[:10], rewritten[:10], c=60)[:10]
 
 
-def select(docs, ranking, query, embed, size=SIZE, overlap=OVERLAP):
+def select(docs, ranking, query, embed, size=SIZE, overlap=OVERLAP, splitter=recursive_split):
     """Keep parent order and use the highest cosine chunk of each parent."""
-    groups = {d: split(docs[d], size, overlap) for d in dict.fromkeys(ranking)}
+    groups = {d: splitter(docs[d], size, overlap) for d in dict.fromkeys(ranking)}
     entries = [(d, part) for d, parts in groups.items() for part in parts]
     if not entries:
         return []
@@ -97,7 +134,7 @@ def study(docs, qs, qrels, runs, engine):
         # Each unique passage is encoded only once within this question.
         for d in set(original + fused + [d for d, _ in pairs]):
             for size, ov in settings:
-                texts.update(dict.fromkeys(split(docs[d], size, ov)))
+                texts.update(dict.fromkeys(recursive_split(docs[d], size, ov)))
         keys = sorted(texts)
         vectors = dict(zip(keys, enc(keys)))
         def embed(parts):
@@ -106,7 +143,7 @@ def study(docs, qs, qrels, runs, engine):
         item = {"rewrite_top10": second, "coverage": {}}
         for size, ov in settings:
             setting = f"{size}/{ov}"
-            ok = [matches(facts[i:i+1], embed(split(docs[d], size, ov)))[0]
+            ok = [matches(facts[i:i+1], embed(recursive_split(docs[d], size, ov)))[0]
                   for i, (d, _) in enumerate(pairs)]
             stats[setting].extend(ok)
             item["coverage"][setting] = ok
@@ -118,7 +155,7 @@ def study(docs, qs, qrels, runs, engine):
                                recall=sum(hits)/len(hits), matched=hits,
                                unjudged=sum(d not in qrels[key] for d in ids))
         by_query[key] = item
-    result = {"threshold": THRESHOLD, "facts": len(stats["64/12"]), "questions": by_query,
+    result = {"chunking": "recursive", "threshold": THRESHOLD, "facts": len(stats["64/12"]), "questions": by_query,
               "coverage": {k: sum(v)/len(v) for k,v in stats.items()}}
     for method in ["Final", "Fusion"]:
         rows = [r[method] for r in by_query.values()]

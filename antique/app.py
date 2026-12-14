@@ -94,6 +94,8 @@ def compare():
     scores = load(OUT / "scores.json")
     if scores["mode"] == "team":
         st.success("По оценкам команды")
+    elif scores["mode"] == "ai":
+        st.info("20 вопросов · 380 пар · независимые оценки ИИ 0–2")
     else:
         st.info("Предварительно. 347 оценок ANTIQUE и 33 оценки ИИ. Свою разметку можно загрузить на вкладке «Разметка».")
     topic = st.selectbox("Выборка", ["Все 20 вопросов", *queries],
