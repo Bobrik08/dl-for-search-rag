@@ -5,6 +5,6 @@ __pycache__/
 *.pyc
 .env
 .streamlit/secrets.toml
-data/povarenok.csv
-data/personal*.json
+data/human.json
+.ipynb_checkpoints/
 tmp/

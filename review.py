@@ -40,7 +40,7 @@ nav{margin:18px 0}small{color:#465f60}h2{font-size:23px}#msg{color:#985a1b}
 <nav><button id="prev">← Назад</button><small id="pos"></small><button id="next">Пропустить →</button>
 <button id="miss">К пропуску</button></nav><p id="msg"></p>
 <small>Клавиши 0, 1, 2 ставят оценку. Используйте стрелки для навигации. Сохраните JSON перед закрытием.
-Скопируйте готовый файл в antique/data/human.json и запустите python project.py evaluate.</small>
+Скопируйте готовый файл в data/human.json и запустите python project.py evaluate.</small>
 <script>
 const data=PAYLOAD, key='antique-STORAGE', $=s=>document.querySelector(s);
 let scores={}, i=0;

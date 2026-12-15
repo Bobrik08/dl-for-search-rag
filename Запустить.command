@@ -2,7 +2,10 @@
 set -eu
 cd "$(dirname "$0")"
 if [[ ! -x .venv/bin/python ]]; then
-  echo "Сначала создайте окружение .venv по инструкции в README.md."
-  exit 1
+    python3.12 -m venv .venv
 fi
-exec .venv/bin/python -m streamlit run app.py
+if ! cmp -s requirements.txt .venv/installed.txt; then
+    .venv/bin/python -m pip install -r requirements.txt
+    cp requirements.txt .venv/installed.txt
+fi
+exec .venv/bin/python -m streamlit run app.py --server.address=127.0.0.1 --server.port=8520 --browser.gatherUsageStats=false
