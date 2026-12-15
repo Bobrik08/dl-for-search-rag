@@ -33,7 +33,6 @@ sh reproduce.sh
 .venv/bin/python project.py context
 .venv/bin/python project.py judge
 .venv/bin/python project.py evaluate
-.venv/bin/python -m unittest -v
 ```
 
 ## Ноутбук с абляциями
@@ -94,4 +93,4 @@ sh ablations.sh
 
 Команда .venv/bin/python project.py lsh пересчитывает results/lsh.json на 20 вопросах. Recall@10 относительно точного поиска составляет 0,305 при точном совпадении бакетов (в среднем 107,9 кандидата) и 0,900 при радиусе 1 (991 кандидат из 6486). Это замер полноты и объёма работы, не ускорения в секундах. Существующий IVF сохранён.
 
-Рекурсивное разбиение и SQLite/LSH проверены автоматическими тестами. Запуск MLX и генерации непосредственно на Mac в этой Windows-среде не проверялся.
+Запуск MLX и генерации непосредственно на Mac в этой Windows-среде не проверялся.
